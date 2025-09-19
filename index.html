@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marcar Ubicación en Mapa</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <style>
+        #map { height: 400px; width: 100%; }
+        body { font-family: sans-serif; text-align: center; padding: 20px; }
+        .info { margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+    <h2>Marque la ubicación del lugar</h2>
+    <p class="info">Haga clic en el mapa para obtener los datos.</p>
+
+    <div id="map"></div>
+    <br>
+    <p id="direccion"></p>
+    <button onclick="enviarCoordenadas()">Continuar al formulario</button>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        var latitudInicial = -25.2637;
+        var longitudInicial = -57.5759;
+
+        var coordsGuardadas = null;
+        var direccionGuardada = null;
+        var ciudadGuardada = null;
+
+        var map = L.map('map').setView([latitudInicial, longitudInicial], 13);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        var marcador = L.marker([latitudInicial, longitudInicial], { draggable: true }).addTo(map);
+
+        function obtenerDireccion(lat, lng) {
+            var url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`;
+
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    var direccion = data.address;
+                    var ciudad = direccion.city || direccion.town || direccion.village || direccion.municipality || direccion.county || direccion.state || '';
+                    var callePrincipal = direccion.road || '';
+                    var calleTransversal = direccion.suburb || direccion.neighbourhood || direccion.county || '';
+                    var barrio = direccion.suburb || direccion.neighbourhood || '';
+
+                    let textoDireccion = `Lat: ${lat.toFixed(6)}, Lon: ${lng.toFixed(6)}`;
+                    let textoDireccionCompleta = '';
+                    
+                    if (callePrincipal && calleTransversal) {
+                        textoDireccion += `<br>Calle: ${callePrincipal} y ${calleTransversal}`;
+                        textoDireccionCompleta = `${callePrincipal} y ${calleTransversal}`;
+                    } else if (callePrincipal) {
+                        textoDireccion += `<br>Calle: ${callePrincipal}`;
+                        textoDireccionCompleta = `${callePrincipal}`;
+                    } else if (barrio) {
+                        textoDireccion += `<br>Barrio: ${barrio}`;
+                        textoDireccionCompleta = `${barrio}`;
+                    }
+
+                    if (ciudad) {
+                        textoDireccion += `, ${ciudad}`;
+                    }
+
+                    document.getElementById('direccion').innerHTML = textoDireccion;
+                    coordsGuardadas = { lat: lat, lng: lng };
+                    direccionGuardada = textoDireccionCompleta;
+                    ciudadGuardada = ciudad;
+                })
+                .catch(error => {
+                    console.error('Error al obtener la dirección:', error);
+                    document.getElementById('direccion').innerHTML = `Error. Lat: ${lat.toFixed(6)}, Lon: ${lng.toFixed(6)}`;
+                    coordsGuardadas = { lat: lat, lng: lng };
+                    direccionGuardada = 'No disponible';
+                    ciudadGuardada = 'No disponible';
+                });
+        }
+
+        marcador.on('dragend', function(e) {
+            marcador.setLatLng(e.target.getLatLng());
+            var coords = marcador.getLatLng();
+            obtenerDireccion(coords.lat, coords.lng);
+        });
+
+        map.on('click', function(e) {
+            marcador.setLatLng(e.latlng);
+            obtenerDireccion(e.latlng.lat, e.latlng.lng);
+        });
+        
+        obtenerDireccion(latitudInicial, longitudInicial);
+
+        function enviarCoordenadas() {
+            var lat = coordsGuardadas.lat;
+            var lng = coordsGuardadas.lng;
+
+            var formURL = 'https://docs.google.com/forms/d/e/1FAIpQLSdrTAquFTyZD-9DEa1kybcS8zg3V8ZBwzEGf6m7xk-Urr6CbQ/viewform?usp=pp_url';
+            
+            var campoLatitud = '&entry.1511357582=' + lat;
+            var campoLongitud = '&entry.520820830=' + lng;
+            var campoCiudad = '&entry.1273827258=' + encodeURIComponent(ciudadGuardada);
+            var campoDireccion = '&entry.664869825=' + encodeURIComponent(direccionGuardada);
+
+            var urlCompleta = formURL + campoLatitud + campoLongitud + campoCiudad + campoDireccion;
+            
+            window.location.href = urlCompleta;
+        }
+    </script>
+</body>
+</html>
